@@ -19,6 +19,8 @@ import (
 var linkOffers = []core.Offer{
 	{Scope: "errors:read", Name: "See your errors", Description: "Read your projects, the issues they have (what broke, where, how often, since when, whether resolved), their latest events with the stack and, for an admin, this box's log lines (search, counts, repeating messages, web traffic) — for your journal (\"what broke today\"), search, dashboards and Pocket AI."},
 	{Scope: "errors:write", Name: "Send errors and close issues", Description: "Report an app's own errors here (they go to a project named after that app) and resolve, ignore or reopen the issues of that project. It changes nothing else."},
+	// admin-only: Core issues it only to an admin (the scope name is reserved)
+	{Scope: scopeHomelab, Name: "Read this box's error counts (admins only)", Description: "Box-wide counts per day for an admin: errors received, new issues and issues that came back per project, and error lines per container in this box's logs, with when each new issue appeared. Only numbers, project and container names and times: no log lines, no stacks, no error messages and no personal data."},
 }
 
 // portable is what Pocket Move may copy out and bring in for a person
@@ -60,6 +62,9 @@ var linkRoutes = []linkRoute{
 	{"POST", regexp.MustCompile(`^/api/v1/report$`), "errors:write"},
 	{"POST", regexp.MustCompile(`^/api/v1/issues/\d+/status$`), "errors:write"},
 	{"POST", regexp.MustCompile(`^/api/v1/issues/status$`), "errors:write"},
+	// the box's own counts, for admins only (checked in the handler); this
+	// scope opens nothing else
+	{"GET", regexp.MustCompile(`^/api/v1/pocket/homelab$`), scopeHomelab},
 }
 
 var errLinkScope = errors.New("outside the link's scope")
@@ -99,6 +104,9 @@ func (s *Server) linkUser(ctx context.Context, tok string, r *http.Request) (*st
 		return nil, "", errLinkScope
 	}
 	u, err := s.coreIdentityUser(ctx, in)
+	if u != nil {
+		u.CoreRole = in.User.Role
+	}
 	return u, in.App.Slug, err
 }
 

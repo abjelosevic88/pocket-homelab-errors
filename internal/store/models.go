@@ -13,6 +13,9 @@ type User struct {
 	PasswordHash string `json:"-"`
 	Role         string `json:"role"` // admin | member
 	CreatedAt    string `json:"created_at"`
+	// CoreRole is the role Pocket Core vouched for on a link token (pcx_);
+	// not stored, "" otherwise.
+	CoreRole string `json:"-"`
 }
 
 // APIToken is a personal access token (hash stored, plaintext shown once).

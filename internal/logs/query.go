@@ -731,3 +731,35 @@ func (d *DB) WebTraffic(ctx context.Context, from, to int64) (*Web, error) {
 }
 
 func round1(f float64) float64 { return float64(int64(f*10+0.5)) / 10 }
+
+// ErrorDay is how many error-level lines (error and fatal) one source wrote
+// on one UTC day.
+type ErrorDay struct {
+	Day   string // YYYY-MM-DD (UTC)
+	Kind  string // docker | journal | device
+	Name  string // the container, the unit or the device's slug
+	Group string
+	N     int64
+}
+
+// ErrorDays counts the error-level lines per source and UTC day in [from,
+// to) (unix seconds) from the hourly rollups, which are kept 90 days and
+// count every line, kept or not. Never a line's text.
+func (d *DB) ErrorDays(ctx context.Context, from, to int64) ([]ErrorDay, error) {
+	rows, err := d.db.QueryContext(ctx, `SELECT date(r.b, 'unixepoch') AS day, s.kind, s.name, s.grp, SUM(r.n)
+		FROM roll60 r JOIN sources s ON s.id = r.source_id
+		WHERE r.level >= ? AND r.b >= ? AND r.b < ? GROUP BY day, r.source_id ORDER BY day`, Error, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ErrorDay
+	for rows.Next() {
+		var e ErrorDay
+		if err := rows.Scan(&e.Day, &e.Kind, &e.Name, &e.Group, &e.N); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}

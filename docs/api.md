@@ -70,3 +70,20 @@ No quick line: an error is something an app sends, not something a person types.
 
 ## Other Pocket apps (Pocket Core links)
 `errors:read` — `GET summary, search, issues, issues/{id}, issues/{id}/(events|latest|hours), projects, projects/{id}, day/{date}`; `errors:write` — `POST report`, `POST issues/{id}/status`, `POST issues/status` (only the issues of that app's own project). Events: `errors.issue_new`, `errors.issue_regressed`, `errors.issue_spike`, `errors.issue_resolved`.
+
+### The box's error counts, for admins (`homelab:admin-read`)
+
+`GET /api/v1/pocket/homelab?since=YYYY-MM-DD` (default 90 days back; older than 400 days is moved up to 400; a bad or future date is `400`) gives Pocket Insights' homelab views this box's own error counts (`docs/homelab.md` in Pocket Core). Through a link only the scope `homelab:admin-read` reaches it, and it reaches nothing else; `errors:read`, `errors:write`, `move:*` and `pocket:*` do not open it. Core issues the scope only to its admins, and Errors checks again: the introspection's `user.role` must be `admin`, else `403 {"error": "admins only"}`. A signed-in admin of this box (or an admin's own token) can read it too.
+
+It counts every person's projects and every log source, per UTC day, only rows with a value:
+
+| Metric | What | From |
+|---|---|---|
+| `error_events` | events received, per project | `issue_hours` (kept a year; events themselves only the days a person keeps) |
+| `issues_new` | issues first seen that day, per project | `issues.first_seen` |
+| `issues_returned` | issues that came back after they were resolved, per project | `issues.regressed_at` (only the last time an issue came back is kept) |
+| `log_errors` | error and fatal lines, per log source (container, journal unit, device) | the hourly log rollups (`roll60`, kept 90 days; they count every line, kept or not) |
+
+`events` are the issues first seen in the window (`kind` `issue_new`, `value` 1, `detail` "new issue", `url` the issue's page at `BASE_URL`), newest first, at most 2,000 (`complete` false when cut, or when the logs could not be read).
+
+`name` is the project's name or the log source's name (`pocket-money`, `docker.service`). `target` is a best guess at the Pocket app: a project's app (`app_slug`: the acting app for a project made through `errors:write`, the container without `pocket-` for a watched one), a container `pocket-<x>` or user service `pocket-<x>.service` → `x`, trimmed to the longest slug Core knows (`pocket-watch-jellyfin` → `watch`); the host's own services and the kernel → `box`; anything else (other containers, phones, projects made by hand) `""`. Never an issue's title or message, a stack, a log line, or who an error happened to.
